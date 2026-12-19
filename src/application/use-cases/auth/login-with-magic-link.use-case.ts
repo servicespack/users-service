@@ -6,7 +6,7 @@ import type {
 } from '../../dtos/login-with-magic-link.model'
 import type { ITokenProvider } from '../../ports/token-provider.port'
 import { RefreshToken } from '../../../domain/entities/refresh-token.entity'
-import { InvalidMagicLoginTokenError, MagicLoginTokenExpiredError } from '../../../domain/errors'
+import { InvalidMagicLoginTokenError } from '../../../domain/errors'
 
 export class LoginWithMagicLinkUseCase {
   constructor(
@@ -20,10 +20,6 @@ export class LoginWithMagicLinkUseCase {
 
     if (user === null || !user.id) {
       throw new InvalidMagicLoginTokenError()
-    }
-
-    if (!user.magicLoginExpiresAt || user.magicLoginExpiresAt < new Date()) {
-      throw new MagicLoginTokenExpiredError()
     }
 
     const accessToken = this.tokenProvider.generate({

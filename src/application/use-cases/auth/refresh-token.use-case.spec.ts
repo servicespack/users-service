@@ -13,6 +13,23 @@ describe(RefreshTokenUseCase.name, () => {
   let tokenProvider: ITokenProvider
   let useCase: RefreshTokenUseCase
 
+  const validToken = new RefreshToken({
+    id: 'token-id',
+    token: 'valid-token',
+    userId: 'user-id',
+    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    isRevoked: true,
+  })
+
+  const user = new User({
+    id: 'user-id',
+    name: 'John',
+    email: 'john@example.com',
+    username: 'john',
+    password: 'password',
+    roles: ['admin', 'user'],
+  })
+
   beforeEach(() => {
     refreshTokenRepository = {
       create: vi.fn(),
@@ -42,78 +59,45 @@ describe(RefreshTokenUseCase.name, () => {
   })
 
   it('should throw InvalidTokenError if refresh token does not exist', async () => {
-    vi.mocked(refreshTokenRepository.findByToken).mockResolvedValue(null)
+    vi.mocked(refreshTokenRepository.consumeValid).mockResolvedValue(null)
 
     await expect(useCase.execute({
       refreshToken: 'non-existent',
     })).rejects.toThrow(InvalidTokenError)
+
+    expect(refreshTokenRepository.create).not.toHaveBeenCalled()
   })
 
-  it('should throw InvalidTokenError if refresh token is expired or revoked', async () => {
-    const expiredToken = new RefreshToken({
-      token: 'expired-token',
-      userId: 'user-id',
-      expiresAt: new Date(Date.now() - 1000),
-      isRevoked: true,
-    })
-
-    vi.mocked(refreshTokenRepository.findByToken).mockResolvedValue(expiredToken)
+  it('should throw InvalidTokenError if refresh token is expired or revoked (consumed returns null)', async () => {
+    vi.mocked(refreshTokenRepository.consumeValid).mockResolvedValue(null)
 
     await expect(useCase.execute({
       refreshToken: 'expired-or-revoked-token',
     })).rejects.toThrow(InvalidTokenError)
+
+    expect(refreshTokenRepository.create).not.toHaveBeenCalled()
   })
 
   it('should throw InvalidTokenError if user is not found when userRepository is provided', async () => {
-    const existingToken = new RefreshToken({
-      id: 'token-id',
-      token: 'valid-token',
-      userId: 'user-id',
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-    })
-
-    vi.mocked(refreshTokenRepository.findByToken).mockResolvedValue(existingToken)
+    vi.mocked(refreshTokenRepository.consumeValid).mockResolvedValue(validToken)
     vi.mocked(userRepository.findById).mockResolvedValue(null)
 
     await expect(useCase.execute({
       refreshToken: 'valid-token',
     })).rejects.toThrow(InvalidTokenError)
+
+    expect(refreshTokenRepository.create).not.toHaveBeenCalled()
   })
 
   it('should successfully refresh token with user roles', async () => {
-    const existingToken = new RefreshToken({
-      id: 'token-id',
-      token: 'valid-token',
-      userId: 'user-id',
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-    })
-
-    const user = new User({
-      id: 'user-id',
-      name: 'John',
-      email: 'john@example.com',
-      username: 'john',
-      password: 'password',
-      roles: ['admin', 'user'],
-    })
-
-    const consumedToken = new RefreshToken({
-      id: 'token-id',
-      token: 'valid-token',
-      userId: 'user-id',
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      isRevoked: true,
-    })
-
-    vi.mocked(refreshTokenRepository.findByToken).mockResolvedValue(existingToken)
+    vi.mocked(refreshTokenRepository.consumeValid).mockResolvedValue(validToken)
     vi.mocked(userRepository.findById).mockResolvedValue(user)
-    vi.mocked(refreshTokenRepository.consumeValid).mockResolvedValue(consumedToken)
 
     const result = await useCase.execute({
       refreshToken: 'valid-token',
     })
 
-    expect(refreshTokenRepository.findByToken).toHaveBeenCalledWith('valid-token')
+    expect(refreshTokenRepository.consumeValid).toHaveBeenCalledWith('valid-token')
     expect(tokenProvider.generate).toHaveBeenCalledWith({
       iss: 'users-service',
       sub: 'user-id',
@@ -123,34 +107,16 @@ describe(RefreshTokenUseCase.name, () => {
     expect(result.refreshToken).toBeTypeOf('string')
     expect(result.refreshToken).toHaveLength(80)
     expect(refreshTokenRepository.create).toHaveBeenCalled()
-    expect(refreshTokenRepository.consumeValid).toHaveBeenCalledWith('valid-token')
   })
 
-  it('should delete new refresh token and throw if consumeValid fails (concurrent consumption)', async () => {
-    const existingToken = new RefreshToken({
-      id: 'token-id',
-      token: 'valid-token',
-      userId: 'user-id',
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-    })
-
-    const user = new User({
-      id: 'user-id',
-      name: 'John',
-      email: 'john@example.com',
-      username: 'john',
-      password: 'password',
-    })
-
-    vi.mocked(refreshTokenRepository.findByToken).mockResolvedValue(existingToken)
-    vi.mocked(userRepository.findById).mockResolvedValue(user)
+  it('should never create a new token when old token cannot be consumed (no orphaned tokens)', async () => {
     vi.mocked(refreshTokenRepository.consumeValid).mockResolvedValue(null)
 
     await expect(useCase.execute({
-      refreshToken: 'valid-token',
+      refreshToken: 'concurrently-consumed-token',
     })).rejects.toThrow(InvalidTokenError)
 
-    expect(refreshTokenRepository.create).toHaveBeenCalled()
-    expect(refreshTokenRepository.delete).toHaveBeenCalled()
+    expect(refreshTokenRepository.create).not.toHaveBeenCalled()
+    expect(refreshTokenRepository.delete).not.toHaveBeenCalled()
   })
 })

@@ -21,4 +21,4 @@ const refreshTokenSchema = new mongoose.Schema(
   },
 )
 
-export const RefreshTokenModel = mongoose.model<IRefreshTokenDocument>('RefreshToken', refreshTokenSchema)
+export const RefreshTokenModel = mongoose.models.RefreshToken || mongoose.model<IRefreshTokenDocument>('RefreshToken', refreshTokenSchema)
