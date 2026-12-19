@@ -10,10 +10,29 @@ import { logger } from '../../config/logger'
 import { UserModel } from '../database/mongoose/models/user.model'
 import { MongooseUserRepository } from '../database/mongoose/repositories/mongoose-user.repository'
 
+type GrpcHandler = (call: grpc.ServerUnaryCall<any, any>, callback: grpc.sendUnaryData<any>) => Promise<void>
+
+function withAuth(handler: GrpcHandler, authSecret?: string): GrpcHandler {
+  return async (call, callback) => {
+    if (authSecret) {
+      const apiKey = call.metadata.get('x-api-key')[0]
+      if (!apiKey || apiKey !== authSecret) {
+        callback({
+          code: grpc.status.UNAUTHENTICATED,
+          message: 'Missing or invalid API key',
+        })
+        return
+      }
+    }
+    return handler(call, callback)
+  }
+}
+
 export interface CreateGrpcServerOptions {
   getUserByIdUseCase?: GetUserByIdUseCase
   listUsersUseCase?: ListUsersUseCase
   controller?: UsersGrpcController
+  authSecret?: string
 }
 
 export function getProtoPath(): string {
@@ -60,11 +79,12 @@ export function createGrpcServer(options?: CreateGrpcServerOptions): grpc.Server
     })
   }
 
+  const authSecret = options?.authSecret
   const server = new grpc.Server()
 
   server.addService(usersProto.UserService.service, {
-    GetUserById: controller.getUserById,
-    ListUsers: controller.listUsers,
+    GetUserById: withAuth(controller.getUserById, authSecret),
+    ListUsers: withAuth(controller.listUsers, authSecret),
   })
 
   return server

@@ -178,4 +178,80 @@ describe('gRPC Server Integration', () => {
       pages: 1,
     })
   })
+
+  it('should reject requests without valid API key when authSecret is configured', async () => {
+    const authServer = createGrpcServer({
+      getUserByIdUseCase: mockGetUserByIdUseCase,
+      listUsersUseCase: mockListUsersUseCase,
+      authSecret: 'test-secret',
+    })
+    const authPort = await startGrpcServer(authServer, 0)
+
+    const authClient = new (grpc.loadPackageDefinition(protoLoader.loadSync(getProtoPath(), {
+      keepCase: true,
+      longs: String,
+      enums: String,
+      defaults: true,
+      oneofs: true,
+    })) as any).users.v1.UserService(
+      `127.0.0.1:${authPort}`,
+      grpc.credentials.createInsecure(),
+    )
+
+    const error = await new Promise<any>((resolve) => {
+      authClient.GetUserById({ id: 'user-grpc-1' }, (err: any, _res: any) => {
+        resolve(err)
+      })
+    })
+
+    expect(error).toMatchObject({
+      code: grpc.status.UNAUTHENTICATED,
+      details: 'Missing or invalid API key',
+    })
+
+    authClient.close()
+    await stopGrpcServer(authServer)
+  })
+
+  it('should accept requests with valid API key when authSecret is configured', async () => {
+    const authServer = createGrpcServer({
+      getUserByIdUseCase: mockGetUserByIdUseCase,
+      listUsersUseCase: mockListUsersUseCase,
+      authSecret: 'test-secret-2',
+    })
+    const authPort = await startGrpcServer(authServer, 0)
+
+    const protoPath = getProtoPath()
+    const packageDefinition = protoLoader.loadSync(protoPath, {
+      keepCase: true,
+      longs: String,
+      enums: String,
+      defaults: true,
+      oneofs: true,
+    })
+    const protoDescriptor = grpc.loadPackageDefinition(packageDefinition) as any
+    const authClient = new protoDescriptor.users.v1.UserService(
+      `127.0.0.1:${authPort}`,
+      grpc.credentials.createInsecure(),
+    )
+
+    mockGetUserByIdUseCase.execute.mockResolvedValue(mockUser)
+
+    const metadata = new grpc.Metadata()
+    metadata.set('x-api-key', 'test-secret-2')
+
+    const response = await new Promise<any>((resolve, reject) => {
+      authClient.GetUserById({ id: 'user-grpc-1' }, metadata, (error: any, res: any) => {
+        if (error) {
+          return reject(error)
+        }
+        resolve(res)
+      })
+    })
+
+    expect(response.id).toBe('user-grpc-1')
+
+    authClient.close()
+    await stopGrpcServer(authServer)
+  })
 })

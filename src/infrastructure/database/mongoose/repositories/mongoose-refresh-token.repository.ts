@@ -1,7 +1,7 @@
 import type { Model } from 'mongoose'
-import type { RefreshToken } from '../../../../domain/entities/refresh-token.entity'
 import type { IRefreshTokenRepository } from '../../../../domain/repositories/refresh-token.repository.interface'
 import type { IRefreshTokenDocument } from '../models/refresh-token.model'
+import { RefreshToken } from '../../../../domain/entities/refresh-token.entity'
 import { RefreshTokenMapper } from '../mappers/refresh-token.mapper'
 
 export class MongooseRefreshTokenRepository implements IRefreshTokenRepository {
@@ -13,16 +13,18 @@ export class MongooseRefreshTokenRepository implements IRefreshTokenRepository {
   }
 
   async findByToken(token: string): Promise<RefreshToken | null> {
-    const doc = await this.model.findOne({ token })
+    const hashedToken = RefreshToken.hashToken(token)
+    const doc = await this.model.findOne({ token: hashedToken })
     if (!doc)
       return null
     return RefreshTokenMapper.toDomain(doc)
   }
 
   async consumeValid(token: string): Promise<RefreshToken | null> {
+    const hashedToken = RefreshToken.hashToken(token)
     const doc = await this.model.findOneAndUpdate(
       {
-        token,
+        token: hashedToken,
         isRevoked: false,
         expiresAt: { $gt: new Date() },
       },

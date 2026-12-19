@@ -1,4 +1,4 @@
-import crypto from 'node:crypto'
+import crypto, { createHash } from 'node:crypto'
 
 export interface RefreshTokenProps {
   id?: string
@@ -13,14 +13,19 @@ export interface RefreshTokenProps {
 export class RefreshToken {
   private static readonly EXPIRATION_DAYS = 7
 
+  static hashToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex')
+  }
+
   static create(userId: string): { token: string, entity: RefreshToken } {
-    const token = crypto.randomBytes(40).toString('hex')
+    const rawToken = crypto.randomBytes(40).toString('hex')
+    const hashedToken = RefreshToken.hashToken(rawToken)
     const expiresAt = new Date()
     expiresAt.setDate(expiresAt.getDate() + RefreshToken.EXPIRATION_DAYS)
 
     return {
-      token,
-      entity: new RefreshToken({ token, userId, expiresAt }),
+      token: rawToken,
+      entity: new RefreshToken({ token: hashedToken, userId, expiresAt }),
     }
   }
 

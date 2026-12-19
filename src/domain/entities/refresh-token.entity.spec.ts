@@ -17,7 +17,8 @@ describe(RefreshToken.name, () => {
       const after = Date.now()
 
       expect(result.entity.userId).toBe('user-456')
-      expect(result.entity.token).toBe(result.token)
+      expect(result.entity.token).toBe(RefreshToken.hashToken(result.token))
+      expect(result.entity.token).not.toBe(result.token)
       expect(result.entity.isRevoked).toBe(false)
 
       const expiresAt = result.entity.expiresAt.getTime()
@@ -33,6 +34,29 @@ describe(RefreshToken.name, () => {
       const result2 = RefreshToken.create('user-1')
 
       expect(result1.token).not.toBe(result2.token)
+    })
+  })
+
+  describe('hashToken', () => {
+    it('should return a SHA-256 hex digest of the input', () => {
+      const hash = RefreshToken.hashToken('test-token')
+
+      expect(hash).toBeTypeOf('string')
+      expect(hash).toHaveLength(64)
+    })
+
+    it('should return the same hash for the same input', () => {
+      const hash1 = RefreshToken.hashToken('same-input')
+      const hash2 = RefreshToken.hashToken('same-input')
+
+      expect(hash1).toBe(hash2)
+    })
+
+    it('should return different hashes for different inputs', () => {
+      const hash1 = RefreshToken.hashToken('input-a')
+      const hash2 = RefreshToken.hashToken('input-b')
+
+      expect(hash1).not.toBe(hash2)
     })
   })
 

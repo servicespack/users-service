@@ -20,7 +20,7 @@ async function main() {
     logger.info(`Listening on ${servers.http.port}`)
   })
 
-  const grpcServer = createGrpcServer()
+  const grpcServer = createGrpcServer({ authSecret: servers.grpc.authSecret })
   await startGrpcServer(grpcServer, servers.grpc.port)
 
   cooldown({ server, grpcServer })

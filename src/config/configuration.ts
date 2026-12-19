@@ -5,6 +5,7 @@ const {
   DATABASE_URI,
   HTTP_SERVER_PORT,
   GRPC_SERVER_PORT,
+  GRPC_AUTH_SECRET,
   NODE_ENV,
   NOTIFICATIONS_API_URL,
   TOKEN_SECRET,
@@ -25,6 +26,7 @@ const configuration = plainToInstance(ConfigurationDto, {
     },
     grpc: {
       port: GRPC_SERVER_PORT || '50051',
+      authSecret: GRPC_AUTH_SECRET || 'dev-grpc-secret',
     },
   },
   auth: {

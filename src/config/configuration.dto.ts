@@ -21,6 +21,9 @@ export class ConfigurationServersHttpDto {
 export class ConfigurationServersGrpcDto {
   @IsPort()
   port!: string
+
+  @IsString()
+  authSecret!: string
 }
 
 export class ConfigurationServersDto {

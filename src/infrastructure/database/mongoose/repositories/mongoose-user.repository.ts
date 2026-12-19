@@ -105,10 +105,10 @@ export class MongooseUserRepository implements IUserRepository {
     doc.isEmailVerified = user.isEmailVerified
     doc.emailVerificationKey = user.emailVerificationKey
     doc.roles = user.roles
-    doc.passwordResetToken = user.passwordResetToken
-    doc.passwordResetExpiresAt = user.passwordResetExpiresAt
-    doc.magicLoginToken = user.magicLoginToken
-    doc.magicLoginExpiresAt = user.magicLoginExpiresAt
+    doc.passwordResetToken = user.passwordResetToken ?? null
+    doc.passwordResetExpiresAt = user.passwordResetExpiresAt ?? null
+    doc.magicLoginToken = user.magicLoginToken ?? null
+    doc.magicLoginExpiresAt = user.magicLoginExpiresAt ?? null
 
     await doc.save()
 
