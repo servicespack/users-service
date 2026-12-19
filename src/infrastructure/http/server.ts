@@ -7,7 +7,7 @@ import pino from 'pino-http'
 import swaggerUi from 'swagger-ui-express'
 
 import { options } from '../../config'
-import { swaggerDocument } from '../../docs/swagger'
+import { buildSwaggerSpec } from '../../docs/generator'
 import router, { healthcheckController } from './router'
 
 const app = express()
@@ -22,9 +22,9 @@ app.use(pino(options))
 app.use(express.json())
 
 app.get('/docs/swagger.json', (_req, res) => {
-  res.status(200).json(swaggerDocument)
+  res.status(200).json(buildSwaggerSpec())
 })
-app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument))
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(buildSwaggerSpec()))
 app.get('/api/docs/swagger.json', (_req, res) => res.redirect('/docs/swagger.json'))
 app.get('/api/docs', (_req, res) => res.redirect('/docs'))
 

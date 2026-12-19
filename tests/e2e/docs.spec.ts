@@ -6,7 +6,7 @@ import {
   it,
 } from 'vitest'
 
-import { swaggerDocument } from '../../src/docs/swagger'
+import { buildSwaggerSpec } from '../../src/docs/generator'
 import { server } from '../../src/infrastructure/http/server'
 
 describe('docs (e2e)', () => {
@@ -34,7 +34,7 @@ describe('docs (e2e)', () => {
       .expect(200)
       .expect('Content-Type', /json/)
 
-    expect(response.body).toEqual(swaggerDocument)
+    expect(response.body).toEqual(buildSwaggerSpec())
     expect(response.body.openapi).toBe('3.0.0')
     expect(response.body.paths).toHaveProperty('/api')
     expect(response.body.paths).toHaveProperty('/api/tokens')
