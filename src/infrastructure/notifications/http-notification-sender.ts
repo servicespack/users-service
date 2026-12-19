@@ -27,10 +27,10 @@ export class HttpNotificationSender implements INotificationSender {
 
     while (attempt <= retries) {
       attempt++
-      try {
-        const controller = new AbortController()
-        const timeoutId = setTimeout(() => controller.abort(), timeout)
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), timeout)
 
+      try {
         const response = await fetch(url, {
           method: 'POST',
           headers: {
@@ -66,6 +66,7 @@ export class HttpNotificationSender implements INotificationSender {
         return
       }
       catch (error) {
+        clearTimeout(timeoutId)
         lastError = error
         if (attempt <= retries) {
           await new Promise(resolve => setTimeout(resolve, retryDelay))
