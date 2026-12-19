@@ -1,3 +1,5 @@
+import { Buffer } from 'node:buffer'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as grpc from '@grpc/grpc-js'
@@ -12,11 +14,23 @@ import { MongooseUserRepository } from '../database/mongoose/repositories/mongoo
 
 type GrpcHandler = (call: grpc.ServerUnaryCall<any, any>, callback: grpc.sendUnaryData<any>) => Promise<void>
 
+function isValidApiKey(apiKey: unknown, authSecret: string): boolean {
+  if (typeof apiKey !== 'string' || apiKey.length === 0) {
+    return false
+  }
+  const keyBuffer = Buffer.from(apiKey)
+  const secretBuffer = Buffer.from(authSecret)
+  if (keyBuffer.length !== secretBuffer.length) {
+    return false
+  }
+  return crypto.timingSafeEqual(keyBuffer, secretBuffer)
+}
+
 function withAuth(handler: GrpcHandler, authSecret?: string): GrpcHandler {
   return async (call, callback) => {
     if (authSecret) {
       const apiKey = call.metadata.get('x-api-key')[0]
-      if (!apiKey || apiKey !== authSecret) {
+      if (!isValidApiKey(apiKey, authSecret)) {
         callback({
           code: grpc.status.UNAUTHENTICATED,
           message: 'Missing or invalid API key',
