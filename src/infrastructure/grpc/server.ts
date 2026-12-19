@@ -65,8 +65,6 @@ export function createGrpcServer(options?: CreateGrpcServerOptions): grpc.Server
   server.addService(usersProto.UserService.service, {
     GetUserById: controller.getUserById,
     ListUsers: controller.listUsers,
-    getUserById: controller.getUserById,
-    listUsers: controller.listUsers,
   })
 
   return server

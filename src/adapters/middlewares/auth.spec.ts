@@ -100,4 +100,16 @@ describe('auth Middleware', () => {
     expect(mockResponse.status).toHaveBeenCalledWith(401)
     expect(mockResponse.json).toHaveBeenCalledWith({ error: 'Invalid token' })
   })
+
+  it('should return 401 if token payload does not contain sub', async () => {
+    mockRequest.headers = { authorization: 'Bearer valid-token' }
+    vi.mocked(jwt.verify).mockReturnValue({ roles: ['admin'] } as any)
+
+    const middleware = auth()
+    await middleware(mockRequest as Request, mockResponse as Response, nextFunction)
+
+    expect(mockResponse.status).toHaveBeenCalledWith(401)
+    expect(mockResponse.json).toHaveBeenCalledWith({ error: 'Invalid token payload' })
+    expect(nextFunction).not.toHaveBeenCalled()
+  })
 })

@@ -1,7 +1,6 @@
 import type { IRefreshTokenRepository } from '../../../domain/repositories/refresh-token.repository.interface'
 import type { IUserRepository } from '../../../domain/repositories/user.repository.interface'
 import type { ITokenProvider } from '../../ports/token-provider.port'
-import crypto from 'node:crypto'
 import { RefreshToken } from '../../../domain/entities/refresh-token.entity'
 import { InvalidTokenError } from '../../../domain/errors'
 
@@ -41,15 +40,7 @@ export class RefreshTokenUseCase {
       ...(user ? { roles: user.roles } : {}),
     })
 
-    const newRefreshTokenString = crypto.randomBytes(40).toString('hex')
-    const expiresAt = new Date()
-    expiresAt.setDate(expiresAt.getDate() + 7) // 7 days expiration
-
-    const newRefreshToken = new RefreshToken({
-      token: newRefreshTokenString,
-      userId,
-      expiresAt,
-    })
+    const { token: newRefreshTokenString, entity: newRefreshToken } = RefreshToken.create(userId)
 
     await this.refreshTokenRepository.create(newRefreshToken)
 

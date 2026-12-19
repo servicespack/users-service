@@ -3,7 +3,6 @@ import type { IUserRepository } from '../../../domain/repositories/user.reposito
 import type { CreateTokenRequest, CreateTokenResponse } from '../../dtos/create-token.model'
 import type { IPasswordHasher } from '../../ports/password-hasher.port'
 import type { ITokenProvider } from '../../ports/token-provider.port'
-import crypto from 'node:crypto'
 import { RefreshToken } from '../../../domain/entities/refresh-token.entity'
 import { InvalidCredentialsError } from '../../../domain/errors'
 
@@ -37,15 +36,7 @@ export class CreateTokenUseCase {
       roles: user.roles,
     })
 
-    const refreshTokenString = crypto.randomBytes(40).toString('hex')
-    const expiresAt = new Date()
-    expiresAt.setDate(expiresAt.getDate() + 7) // 7 days expiration
-
-    const refreshToken = new RefreshToken({
-      token: refreshTokenString,
-      userId: user.id,
-      expiresAt,
-    })
+    const { token: refreshTokenString, entity: refreshToken } = RefreshToken.create(user.id)
 
     await this.refreshTokenRepository.create(refreshToken)
 

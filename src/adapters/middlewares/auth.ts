@@ -37,8 +37,14 @@ function auth({ onlyTheOwner = false } = {}) {
       const decoded = jwt.verify(token, TOKEN_SECRET) as { sub?: string, roles?: string[], [key: string]: unknown }
       const { sub, roles } = decoded
 
+      if (!sub) {
+        return response.status(401).json({
+          error: 'Invalid token payload',
+        })
+      }
+
       request.user = {
-        id: sub as string,
+        id: sub,
         roles: roles ?? [],
       }
 

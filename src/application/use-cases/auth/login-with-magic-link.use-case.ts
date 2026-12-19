@@ -5,7 +5,6 @@ import type {
   LoginWithMagicLinkResponse,
 } from '../../dtos/login-with-magic-link.model'
 import type { ITokenProvider } from '../../ports/token-provider.port'
-import crypto from 'node:crypto'
 import { RefreshToken } from '../../../domain/entities/refresh-token.entity'
 import { InvalidMagicLoginTokenError } from '../../../domain/errors'
 
@@ -29,15 +28,7 @@ export class LoginWithMagicLinkUseCase {
       roles: user.roles,
     })
 
-    const refreshTokenString = crypto.randomBytes(40).toString('hex')
-    const expiresAt = new Date()
-    expiresAt.setDate(expiresAt.getDate() + 7) // 7 days expiration
-
-    const refreshToken = new RefreshToken({
-      token: refreshTokenString,
-      userId: user.id,
-      expiresAt,
-    })
+    const { token: refreshTokenString, entity: refreshToken } = RefreshToken.create(user.id)
 
     await this.refreshTokenRepository.create(refreshToken)
 
