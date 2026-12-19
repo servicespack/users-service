@@ -3,7 +3,7 @@ import type { IUserRepository } from '../../../domain/repositories/user.reposito
 import type { ITokenProvider } from '../../ports/token-provider.port'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { User } from '../../../domain/entities/user.entity'
-import { InvalidMagicLoginTokenError } from '../../../domain/errors'
+import { InvalidMagicLoginTokenError, MagicLoginTokenExpiredError } from '../../../domain/errors'
 import { LoginWithMagicLinkUseCase } from './login-with-magic-link.use-case'
 
 describe(LoginWithMagicLinkUseCase.name, () => {
@@ -34,28 +34,39 @@ describe(LoginWithMagicLinkUseCase.name, () => {
       consumeValid: vi.fn(),
       findByToken: vi.fn(),
       update: vi.fn(),
+      delete: vi.fn(),
       revokeAllForUser: vi.fn(),
     }
     useCase = new LoginWithMagicLinkUseCase(userRepository, tokenProvider, refreshTokenRepository)
   })
 
   it('should throw InvalidMagicLoginTokenError if token does not exist', async () => {
-    vi.mocked(userRepository.consumeMagicLoginToken).mockResolvedValue(null)
+    vi.mocked(userRepository.findByMagicLoginToken).mockResolvedValue(null)
 
     await expect(useCase.execute({
       token: 'unknown-token',
     })).rejects.toThrow(InvalidMagicLoginTokenError)
   })
 
-  it('should throw InvalidMagicLoginTokenError if magic login token has expired', async () => {
-    vi.mocked(userRepository.consumeMagicLoginToken).mockResolvedValue(null)
+  it('should throw MagicLoginTokenExpiredError if magic login token has expired', async () => {
+    const user = new User({
+      id: 'u1',
+      name: 'John Doe',
+      email: 'john@example.com',
+      username: 'johndoe',
+      password: 'password',
+      magicLoginToken: User.hashToken('expired-token'),
+      magicLoginExpiresAt: new Date(Date.now() - 1000),
+    })
+
+    vi.mocked(userRepository.findByMagicLoginToken).mockResolvedValue(user)
 
     await expect(useCase.execute({
       token: 'expired-token',
-    })).rejects.toThrow(InvalidMagicLoginTokenError)
+    })).rejects.toThrow(MagicLoginTokenExpiredError)
   })
 
-  it('should generate tokens and clear magic login properties when token is valid', async () => {
+  it('should generate tokens and consume magic login when token is valid', async () => {
     const user = new User({
       id: 'u1',
       name: 'John Doe',
@@ -65,29 +76,51 @@ describe(LoginWithMagicLinkUseCase.name, () => {
       magicLoginToken: User.hashToken('valid-token'),
       magicLoginExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
     })
-    const clearedUser = new User({
+    const consumedUser = new User({
       id: 'u1',
       name: 'John Doe',
       email: 'john@example.com',
       username: 'johndoe',
       password: 'password',
     })
-    vi.mocked(userRepository.consumeMagicLoginToken).mockResolvedValue(clearedUser)
+
+    vi.mocked(userRepository.findByMagicLoginToken).mockResolvedValue(user)
+    vi.mocked(userRepository.consumeMagicLoginToken).mockResolvedValue(consumedUser)
 
     const result = await useCase.execute({ token: 'valid-token' })
 
-    expect(user.magicLoginToken).toBe(User.hashToken('valid-token'))
-    expect(user.magicLoginExpiresAt).toBeDefined()
-    expect(userRepository.update).not.toHaveBeenCalled()
-
+    expect(userRepository.findByMagicLoginToken).toHaveBeenCalledWith('valid-token')
     expect(tokenProvider.generate).toHaveBeenCalledWith({
       iss: 'users-service',
       sub: 'u1',
       roles: ['user'],
     })
     expect(refreshTokenRepository.create).toHaveBeenCalled()
+    expect(userRepository.consumeMagicLoginToken).toHaveBeenCalledWith('valid-token')
     expect(result.accessToken).toBe('mocked.jwt.token')
     expect(result.refreshToken).toBeTypeOf('string')
     expect(result.refreshToken).toHaveLength(80)
+  })
+
+  it('should delete refresh token and throw if consumeMagicLoginToken fails (concurrent consumption)', async () => {
+    const user = new User({
+      id: 'u1',
+      name: 'John Doe',
+      email: 'john@example.com',
+      username: 'johndoe',
+      password: 'password',
+      magicLoginToken: User.hashToken('valid-token'),
+      magicLoginExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
+    })
+
+    vi.mocked(userRepository.findByMagicLoginToken).mockResolvedValue(user)
+    vi.mocked(userRepository.consumeMagicLoginToken).mockResolvedValue(null)
+
+    await expect(useCase.execute({
+      token: 'valid-token',
+    })).rejects.toThrow(InvalidMagicLoginTokenError)
+
+    expect(refreshTokenRepository.create).toHaveBeenCalled()
+    expect(refreshTokenRepository.delete).toHaveBeenCalled()
   })
 })

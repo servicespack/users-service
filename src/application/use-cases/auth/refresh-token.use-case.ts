@@ -21,13 +21,14 @@ export class RefreshTokenUseCase {
   ) {}
 
   async execute(request: RefreshTokenRequest): Promise<RefreshTokenResponse> {
-    const existingToken = await this.refreshTokenRepository.consumeValid(request.refreshToken)
+    const existingToken = await this.refreshTokenRepository.findByToken(request.refreshToken)
 
-    if (!existingToken) {
+    if (!existingToken || !existingToken.isValid()) {
       throw new InvalidTokenError()
     }
 
     const userId = existingToken.userId
+
     const user = this.userRepository ? await this.userRepository.findById(userId) : null
 
     if (this.userRepository && !user) {
@@ -43,6 +44,13 @@ export class RefreshTokenUseCase {
     const { token: newRefreshTokenString, entity: newRefreshToken } = RefreshToken.create(userId)
 
     await this.refreshTokenRepository.create(newRefreshToken)
+
+    const consumed = await this.refreshTokenRepository.consumeValid(request.refreshToken)
+
+    if (!consumed) {
+      await this.refreshTokenRepository.delete(newRefreshTokenString)
+      throw new InvalidTokenError()
+    }
 
     return { accessToken, refreshToken: newRefreshTokenString }
   }

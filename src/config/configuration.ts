@@ -15,8 +15,10 @@ const {
   RESET_PASSWORD_URL,
 } = process.env
 
+const environment = (NODE_ENV || 'development') as 'development' | 'production'
+
 const configuration = plainToInstance(ConfigurationDto, {
-  environment: NODE_ENV || 'development',
+  environment,
   database: {
     uri: DATABASE_URI || 'mongodb://localhost:27017/users-service',
   },
@@ -26,7 +28,7 @@ const configuration = plainToInstance(ConfigurationDto, {
     },
     grpc: {
       port: GRPC_SERVER_PORT || '50051',
-      authSecret: GRPC_AUTH_SECRET || 'dev-grpc-secret',
+      authSecret: GRPC_AUTH_SECRET || (environment !== 'production' ? 'dev-grpc-secret' : ''),
     },
   },
   auth: {

@@ -12,9 +12,9 @@ describe(RefreshToken.name, () => {
     })
 
     it('should create a refresh token entity with correct userId and expiration', () => {
-      const before = Date.now()
+      const before = new Date()
       const result = RefreshToken.create('user-456')
-      const after = Date.now()
+      const after = new Date()
 
       expect(result.entity.userId).toBe('user-456')
       expect(result.entity.token).toBe(RefreshToken.hashToken(result.token))
@@ -22,11 +22,14 @@ describe(RefreshToken.name, () => {
       expect(result.entity.isRevoked).toBe(false)
 
       const expiresAt = result.entity.expiresAt.getTime()
-      const sevenDaysInMs = 7 * 24 * 60 * 60 * 1000
-      const expectedExpiry = before + sevenDaysInMs
 
-      expect(expiresAt).toBeGreaterThanOrEqual(expectedExpiry)
-      expect(expiresAt).toBeLessThanOrEqual(after + sevenDaysInMs)
+      const expectedBefore = new Date(before)
+      expectedBefore.setDate(expectedBefore.getDate() + 7)
+      const expectedAfter = new Date(after)
+      expectedAfter.setDate(expectedAfter.getDate() + 7)
+
+      expect(expiresAt).toBeGreaterThanOrEqual(expectedBefore.getTime())
+      expect(expiresAt).toBeLessThanOrEqual(expectedAfter.getTime())
     })
 
     it('should generate unique tokens on each call', () => {

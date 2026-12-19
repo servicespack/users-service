@@ -44,6 +44,11 @@ export class MongooseRefreshTokenRepository implements IRefreshTokenRepository {
     await this.model.findByIdAndUpdate(refreshToken.id, data)
   }
 
+  async delete(token: string): Promise<void> {
+    const hashedToken = RefreshToken.hashToken(token)
+    await this.model.deleteOne({ token: hashedToken })
+  }
+
   async revokeAllForUser(userId: string): Promise<void> {
     await this.model.updateMany({ userId }, { $set: { isRevoked: true } })
   }

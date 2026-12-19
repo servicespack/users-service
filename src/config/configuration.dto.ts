@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer'
 import {
   IsIn,
+  IsNotEmpty,
   IsNumberString,
   IsPort,
   IsString,
@@ -23,6 +24,7 @@ export class ConfigurationServersGrpcDto {
   port!: string
 
   @IsString()
+  @IsNotEmpty()
   authSecret!: string
 }
 

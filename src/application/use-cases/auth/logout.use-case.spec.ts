@@ -14,6 +14,7 @@ describe(LogoutUseCase.name, () => {
       findByToken: vi.fn(),
       consumeValid: vi.fn(),
       update: vi.fn(),
+      delete: vi.fn(),
       revokeAllForUser: vi.fn(),
     }
     useCase = new LogoutUseCase(refreshTokenRepository)
