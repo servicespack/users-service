@@ -1,6 +1,7 @@
 import * as grpc from '@grpc/grpc-js'
 import * as protoLoader from '@grpc/proto-loader'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { UsersGrpcController } from '../../adapters/controllers/grpc/users-grpc.controller'
 import { User } from '../../domain/entities/user.entity'
 import { UserNotFoundError } from '../../domain/errors'
 import {
@@ -68,6 +69,7 @@ describe('gRPC Server Integration', () => {
   it('should resolve proto path', () => {
     const protoPath = getProtoPath()
     expect(protoPath).toContain('users.proto')
+    expect(protoPath).toContain('grpc/protos')
   })
 
   it('should create gRPC server with default options when no options are provided', () => {
@@ -85,6 +87,12 @@ describe('gRPC Server Integration', () => {
     await expect(startGrpcServer(mockServer, 50051)).rejects.toThrow('Bind failed')
   })
 
+  it('should resolve with the bound port on successful bind', async () => {
+    const port = await startGrpcServer(server, 0)
+    expect(typeof port).toBe('number')
+    expect(port).toBeGreaterThan(0)
+  })
+
   it('should call forceShutdown when tryShutdown encounters an error', async () => {
     const mockServer = {
       tryShutdown: vi.fn((callback) => {
@@ -96,6 +104,28 @@ describe('gRPC Server Integration', () => {
     await stopGrpcServer(mockServer)
 
     expect(mockServer.forceShutdown).toHaveBeenCalled()
+  })
+
+  it('should resolve without error when tryShutdown succeeds', async () => {
+    const mockServer = {
+      tryShutdown: vi.fn((callback) => {
+        callback(null)
+      }),
+      forceShutdown: vi.fn(),
+    } as unknown as grpc.Server
+
+    await stopGrpcServer(mockServer)
+
+    expect(mockServer.forceShutdown).not.toHaveBeenCalled()
+  })
+
+  it('should use provided controller when given', () => {
+    const controller = new UsersGrpcController({
+      getUserByIdUseCase: mockGetUserByIdUseCase,
+      listUsersUseCase: mockListUsersUseCase,
+    })
+    const serverWithController = createGrpcServer({ controller })
+    expect(serverWithController).toBeInstanceOf(grpc.Server)
   })
 
   it('should call GetUserById and receive user response via gRPC', async () => {
@@ -136,6 +166,23 @@ describe('gRPC Server Integration', () => {
       }),
     ).rejects.toMatchObject({
       code: grpc.status.NOT_FOUND,
+    })
+  })
+
+  it('should return INTERNAL error when GetUserById throws unexpected error', async () => {
+    mockGetUserByIdUseCase.execute.mockRejectedValue(new Error('Unexpected'))
+
+    await expect(
+      new Promise<any>((resolve, reject) => {
+        client.GetUserById({ id: 'user-grpc-1' }, (error: any, res: any) => {
+          if (error) {
+            return reject(error)
+          }
+          resolve(res)
+        })
+      }),
+    ).rejects.toMatchObject({
+      code: grpc.status.INTERNAL,
     })
   })
 
@@ -250,6 +297,84 @@ describe('gRPC Server Integration', () => {
     })
 
     expect(response.id).toBe('user-grpc-1')
+
+    authClient.close()
+    await stopGrpcServer(authServer)
+  })
+
+  it('should reject API key with different length from auth secret', async () => {
+    const authServer = createGrpcServer({
+      getUserByIdUseCase: mockGetUserByIdUseCase,
+      listUsersUseCase: mockListUsersUseCase,
+      authSecret: 'test-secret-long-enough',
+    })
+    const authPort = await startGrpcServer(authServer, 0)
+
+    const protoPath = getProtoPath()
+    const packageDefinition = protoLoader.loadSync(protoPath, {
+      keepCase: true,
+      longs: String,
+      enums: String,
+      defaults: true,
+      oneofs: true,
+    })
+    const protoDescriptor = grpc.loadPackageDefinition(packageDefinition) as any
+    const authClient = new protoDescriptor.users.v1.UserService(
+      `127.0.0.1:${authPort}`,
+      grpc.credentials.createInsecure(),
+    )
+
+    const metadata = new grpc.Metadata()
+    metadata.set('x-api-key', 'short')
+
+    const error = await new Promise<any>((resolve) => {
+      authClient.GetUserById({ id: 'user-grpc-1' }, metadata, (err: any, _res: any) => {
+        resolve(err)
+      })
+    })
+
+    expect(error).toMatchObject({
+      code: grpc.status.UNAUTHENTICATED,
+    })
+
+    authClient.close()
+    await stopGrpcServer(authServer)
+  })
+
+  it('should reject empty API key', async () => {
+    const authServer = createGrpcServer({
+      getUserByIdUseCase: mockGetUserByIdUseCase,
+      listUsersUseCase: mockListUsersUseCase,
+      authSecret: 'test-secret',
+    })
+    const authPort = await startGrpcServer(authServer, 0)
+
+    const protoPath = getProtoPath()
+    const packageDefinition = protoLoader.loadSync(protoPath, {
+      keepCase: true,
+      longs: String,
+      enums: String,
+      defaults: true,
+      oneofs: true,
+    })
+    const protoDescriptor = grpc.loadPackageDefinition(packageDefinition) as any
+    const authClient = new protoDescriptor.users.v1.UserService(
+      `127.0.0.1:${authPort}`,
+      grpc.credentials.createInsecure(),
+    )
+
+    const metadata = new grpc.Metadata()
+    metadata.set('x-api-key', '')
+
+    const error = await new Promise<any>((resolve) => {
+      authClient.GetUserById({ id: 'user-grpc-1' }, metadata, (err: any, _res: any) => {
+        resolve(err)
+      })
+    })
+
+    expect(error).toMatchObject({
+      code: grpc.status.UNAUTHENTICATED,
+    })
 
     authClient.close()
     await stopGrpcServer(authServer)

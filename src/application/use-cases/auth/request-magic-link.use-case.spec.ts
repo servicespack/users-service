@@ -1,5 +1,6 @@
 import type { IUserRepository } from '../../../domain/repositories/user.repository.interface'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { logger } from '../../../config/logger'
 import { User } from '../../../domain/entities/user.entity'
 import { RequestMagicLinkUseCase } from './request-magic-link.use-case'
 
@@ -146,5 +147,81 @@ describe(RequestMagicLinkUseCase.name, () => {
         },
       }),
     )
+  })
+
+  it('should use default loginUrl when not provided', async () => {
+    const user = new User({
+      id: 'u1',
+      name: 'John Doe',
+      email: 'john@example.com',
+      username: 'johndoe',
+      password: 'hashed-password',
+    })
+    vi.mocked(userRepository.findByEmail).mockResolvedValue(user)
+
+    const notificationSender = {
+      sendEmail: vi.fn().mockResolvedValue(undefined),
+    }
+
+    const useCaseWithNotifier = new RequestMagicLinkUseCase(
+      userRepository,
+      notificationSender,
+      () => 'fixed-token',
+    )
+
+    await useCaseWithNotifier.execute({ email: 'john@example.com' })
+
+    expect(notificationSender.sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variables: expect.objectContaining({
+          loginUrl: expect.stringContaining('https://servicespack.com/login?token=fixed-token'),
+        }),
+      }),
+    )
+  })
+
+  it('should not send notification when notificationSender is not provided', async () => {
+    const user = new User({
+      id: 'u1',
+      name: 'John Doe',
+      email: 'john@example.com',
+      username: 'johndoe',
+      password: 'hashed-password',
+    })
+    vi.mocked(userRepository.findByEmail).mockResolvedValue(user)
+
+    const useCaseWithoutNotifier = new RequestMagicLinkUseCase(
+      userRepository,
+      () => 'fixed-token',
+    )
+
+    await useCaseWithoutNotifier.execute({ email: 'john@example.com' })
+
+    expect(user.magicLoginToken).toBeDefined()
+    expect(userRepository.update).toHaveBeenCalledWith(user)
+  })
+
+  it('should not log error when notificationSender is not provided', async () => {
+    const user = new User({
+      id: 'u1',
+      name: 'John Doe',
+      email: 'john@example.com',
+      username: 'johndoe',
+      password: 'hashed-password',
+    })
+    vi.mocked(userRepository.findByEmail).mockResolvedValue(user)
+
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => logger)
+
+    const useCaseWithoutNotifier = new RequestMagicLinkUseCase(
+      userRepository,
+      () => 'fixed-token',
+    )
+
+    await useCaseWithoutNotifier.execute({ email: 'john@example.com' })
+
+    expect(errorSpy).not.toHaveBeenCalled()
+
+    errorSpy.mockRestore()
   })
 })

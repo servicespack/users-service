@@ -1,5 +1,6 @@
 import type { IUserRepository } from '../../../domain/repositories/user.repository.interface'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { logger } from '../../../config/logger'
 import { User } from '../../../domain/entities/user.entity'
 import { ForgotPasswordUseCase } from './forgot-password.use-case'
 
@@ -163,5 +164,82 @@ describe(ForgotPasswordUseCase.name, () => {
     await useCaseWithNotifier.execute({ email: 'nonexistent@example.com' })
 
     expect(notificationSender.sendEmail).not.toHaveBeenCalled()
+  })
+
+  it('should use default resetPasswordUrl when not provided', async () => {
+    const user = new User({
+      id: 'u1',
+      name: 'John Doe',
+      email: 'john@example.com',
+      username: 'johndoe',
+      password: 'hashed-password',
+    })
+    vi.mocked(userRepository.findByEmail).mockResolvedValue(user)
+
+    const notificationSender = {
+      sendEmail: vi.fn().mockResolvedValue(undefined),
+    }
+
+    const useCaseWithNotifier = new ForgotPasswordUseCase(
+      userRepository,
+      notificationSender,
+      () => 'fixed-token',
+    )
+
+    await useCaseWithNotifier.execute({ email: 'john@example.com' })
+
+    expect(notificationSender.sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variables: expect.objectContaining({
+          resetUrl: expect.stringContaining('https://servicespack.com/reset-password?token=fixed-token'),
+        }),
+      }),
+    )
+  })
+
+  it('should not send notification when notificationSender is not provided', async () => {
+    const user = new User({
+      id: 'u1',
+      name: 'John Doe',
+      email: 'john@example.com',
+      username: 'johndoe',
+      password: 'hashed-password',
+    })
+    vi.mocked(userRepository.findByEmail).mockResolvedValue(user)
+
+    const useCaseWithoutNotifier = new ForgotPasswordUseCase(
+      userRepository,
+      () => 'fixed-token',
+    )
+
+    const result = await useCaseWithoutNotifier.execute({ email: 'john@example.com' })
+
+    expect(result).toEqual({})
+    expect(user.passwordResetToken).toBeDefined()
+    expect(userRepository.update).toHaveBeenCalledWith(user)
+  })
+
+  it('should not log error when notificationSender is not provided', async () => {
+    const user = new User({
+      id: 'u1',
+      name: 'John Doe',
+      email: 'john@example.com',
+      username: 'johndoe',
+      password: 'hashed-password',
+    })
+    vi.mocked(userRepository.findByEmail).mockResolvedValue(user)
+
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => logger)
+
+    const useCaseWithoutNotifier = new ForgotPasswordUseCase(
+      userRepository,
+      () => 'fixed-token',
+    )
+
+    await useCaseWithoutNotifier.execute({ email: 'john@example.com' })
+
+    expect(errorSpy).not.toHaveBeenCalled()
+
+    errorSpy.mockRestore()
   })
 })

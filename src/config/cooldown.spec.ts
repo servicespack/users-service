@@ -102,4 +102,50 @@ describe('cooldown', () => {
 
     expect(stopGrpcServer).toHaveBeenCalledWith(mockGrpcServer)
   })
+
+  it('should exit with code 128 + 1 on SIGHUP', async () => {
+    cooldown({ server: mockServer as http.Server })
+
+    const sighupCall = processOnSpy.mock.calls.find((call: any[]) => call[0] === 'SIGHUP')
+    const sighupHandler = sighupCall[1]
+
+    sighupHandler()
+
+    expect(mockServer.close).toHaveBeenCalled()
+    await new Promise(process.nextTick)
+
+    expect(processExitSpy).toHaveBeenCalledWith(129)
+  })
+
+  it('should exit with code 128 + 2 on SIGINT', async () => {
+    cooldown({ server: mockServer as http.Server })
+
+    const sigintCall = processOnSpy.mock.calls.find((call: any[]) => call[0] === 'SIGINT')
+    const sigintHandler = sigintCall[1]
+
+    sigintHandler()
+
+    expect(mockServer.close).toHaveBeenCalled()
+    await new Promise(process.nextTick)
+
+    expect(processExitSpy).toHaveBeenCalledWith(130)
+  })
+
+  it('should log error if stopGrpcServer fails', async () => {
+    const error = new Error('gRPC shutdown failed')
+    vi.mocked(stopGrpcServer).mockRejectedValueOnce(error)
+    const mockGrpcServer = {} as any
+
+    cooldown({ server: mockServer as http.Server, grpcServer: mockGrpcServer })
+
+    const sigtermCall = processOnSpy.mock.calls.find((call: any[]) => call[0] === 'SIGTERM')
+    const sigtermHandler = sigtermCall[1]
+
+    sigtermHandler()
+
+    expect(mockServer.close).toHaveBeenCalled()
+    await new Promise(process.nextTick)
+
+    expect(logger.error).toHaveBeenCalledWith(error)
+  })
 })

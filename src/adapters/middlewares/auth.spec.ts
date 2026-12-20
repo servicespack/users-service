@@ -112,4 +112,18 @@ describe('auth Middleware', () => {
     expect(mockResponse.json).toHaveBeenCalledWith({ error: 'Invalid token payload' })
     expect(nextFunction).not.toHaveBeenCalled()
   })
+
+  it('should default roles to empty array when roles is not in token payload', async () => {
+    mockRequest.headers = { authorization: 'Bearer valid-token' }
+    vi.mocked(jwt.verify).mockReturnValue({ sub: 'user-id' } as any)
+
+    const middleware = auth()
+    await middleware(mockRequest as Request, mockResponse as Response, nextFunction)
+
+    expect(nextFunction).toHaveBeenCalled()
+    expect(mockRequest.user).toEqual({
+      id: 'user-id',
+      roles: [],
+    })
+  })
 })

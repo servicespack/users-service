@@ -95,4 +95,24 @@ describe(ResetPasswordUseCase.name, () => {
     expect(userRepository.update).toHaveBeenCalledWith(user)
     expect(refreshTokenRepository.revokeAllForUser).toHaveBeenCalledWith('u1')
   })
+
+  it('should not revoke refresh tokens when user has no id', async () => {
+    const user = new User({
+      name: 'John',
+      email: 'john@example.com',
+      username: 'john',
+      password: 'old-password',
+      passwordResetToken: User.hashToken('valid-token'),
+      passwordResetExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
+    })
+    vi.mocked(userRepository.findByResetToken).mockResolvedValue(user)
+
+    await useCase.execute({
+      token: 'valid-token',
+      password: 'newPassword123',
+    })
+
+    expect(userRepository.update).toHaveBeenCalledWith(user)
+    expect(refreshTokenRepository.revokeAllForUser).not.toHaveBeenCalled()
+  })
 })

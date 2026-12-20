@@ -94,6 +94,17 @@ describe(RefreshToken.name, () => {
 
       expect(refreshToken.isValid()).toBe(false)
     })
+
+    it('should return false when expiresAt equals now (boundary)', () => {
+      const now = new Date()
+      const refreshToken = new RefreshToken({
+        token: 'boundary-token',
+        userId: 'user-1',
+        expiresAt: now,
+      })
+
+      expect(refreshToken.isValid()).toBe(false)
+    })
   })
 
   describe('revoke', () => {

@@ -81,6 +81,25 @@ describe('users Use Cases', () => {
       expect(savedUser?.roles).toEqual(['user'])
     })
 
+    it('should create user with exactly one default role "user"', async () => {
+      const useCase = new CreateUserUseCase(userRepository, passwordHasher)
+      let savedUser: User | undefined
+      vi.mocked(userRepository.create).mockImplementation(async (u) => {
+        savedUser = u
+        return u
+      })
+
+      await useCase.execute({
+        name: 'New User',
+        email: 'new@example.com',
+        username: 'newuser',
+        password: 'raw-password',
+      })
+
+      expect(savedUser?.roles).toHaveLength(1)
+      expect(savedUser?.roles).toContain('user')
+    })
+
     it('should call notificationSender.sendEmail when notificationSender is provided', async () => {
       const randomUUIDSpy = vi.spyOn(crypto, 'randomUUID').mockReturnValue('key-123' as any)
       const notificationSender = {
@@ -114,6 +133,33 @@ describe('users Use Cases', () => {
       )
 
       randomUUIDSpy.mockRestore()
+    })
+
+    it('should not enter notification block when notificationSender is not provided', async () => {
+      const { logger } = await import('../../../config/logger.js')
+      const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => logger)
+
+      const useCase = new CreateUserUseCase(userRepository, passwordHasher)
+      const createdMockUser = new User({
+        id: 'u1',
+        name: 'Clean Name',
+        email: 'test@example.com',
+        username: 'cleanuser',
+        password: 'hashed-pass',
+      })
+      vi.mocked(userRepository.create).mockResolvedValue(createdMockUser)
+
+      const result = await useCase.execute({
+        name: 'Clean Name',
+        email: 'test@example.com',
+        username: 'cleanuser',
+        password: 'raw-password',
+      })
+
+      expect(result).toBe(createdMockUser)
+      expect(errorSpy).not.toHaveBeenCalled()
+
+      errorSpy.mockRestore()
     })
   })
 

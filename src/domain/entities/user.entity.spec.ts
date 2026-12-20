@@ -270,4 +270,22 @@ describe('user Entity', () => {
     expect(user.magicLoginToken).toBeUndefined()
     expect(user.magicLoginExpiresAt).toBeUndefined()
   })
+
+  it('should default emailVerificationKey to empty string', () => {
+    const user = new User({
+      name: 'John',
+      email: 'john@example.com',
+      username: 'john',
+      password: 'password',
+    })
+
+    expect(user.emailVerificationKey).toBe('')
+  })
+
+  it('should hash token using SHA-256', () => {
+    const hash = User.hashToken('test-token')
+    expect(hash).toHaveLength(64)
+    expect(hash).toBe(User.hashToken('test-token'))
+    expect(hash).not.toBe(User.hashToken('other-token'))
+  })
 })

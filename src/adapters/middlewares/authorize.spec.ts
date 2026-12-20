@@ -91,4 +91,32 @@ describe('authorize Middleware', () => {
     expect(nextFunction).toHaveBeenCalled()
     expect(mockResponse.status).not.toHaveBeenCalled()
   })
+
+  it('should return 403 if allowedRoles array is empty', () => {
+    mockRequest.user = {
+      id: 'user-1',
+      roles: ['admin', 'user'],
+    }
+
+    const middleware = authorize([])
+    middleware(mockRequest as Request, mockResponse as Response, nextFunction)
+
+    expect(mockResponse.status).toHaveBeenCalledWith(403)
+    expect(mockResponse.json).toHaveBeenCalledWith({ error: 'Forbidden' })
+    expect(nextFunction).not.toHaveBeenCalled()
+  })
+
+  it('should return 403 if user roles do not match any allowed role exactly', () => {
+    mockRequest.user = {
+      id: 'user-1',
+      roles: ['superadmin'],
+    }
+
+    const middleware = authorize(['admin'])
+    middleware(mockRequest as Request, mockResponse as Response, nextFunction)
+
+    expect(mockResponse.status).toHaveBeenCalledWith(403)
+    expect(mockResponse.json).toHaveBeenCalledWith({ error: 'Forbidden' })
+    expect(nextFunction).not.toHaveBeenCalled()
+  })
 })

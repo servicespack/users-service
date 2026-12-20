@@ -111,6 +111,27 @@ describe(UsersGrpcController.name, () => {
         updated_at: '',
       }))
     })
+
+    it('should return empty string for id when user has no id', async () => {
+      const user = new User({
+        name: 'No ID User',
+        email: 'noid@example.com',
+        username: 'noid',
+        password: 'hash',
+        roles: ['user'],
+      })
+
+      vi.mocked(getUserByIdUseCase.execute).mockResolvedValue(user)
+
+      const call = { request: { id: 'some-id' } } as any
+      const callback = vi.fn()
+
+      await controller.getUserById(call, callback)
+
+      expect(callback).toHaveBeenCalledWith(null, expect.objectContaining({
+        id: '',
+      }))
+    })
   })
 
   describe('listUsers', () => {
@@ -204,6 +225,114 @@ describe(UsersGrpcController.name, () => {
         search: undefined,
       })
       expect(callback).toHaveBeenCalledWith(null, expect.objectContaining({ page: 1, size: 10 }))
+    })
+
+    it('should fallback to default page=1 and size=10 when values are undefined', async () => {
+      vi.mocked(listUsersUseCase.execute).mockResolvedValue({
+        data: [],
+        meta: { total: 0, page: 1, size: 10, pages: 0 },
+      })
+
+      const call = { request: {} } as any
+      const callback = vi.fn()
+
+      await controller.listUsers(call, callback)
+
+      expect(listUsersUseCase.execute).toHaveBeenCalledWith({
+        page: 1,
+        size: 10,
+        search: undefined,
+      })
+    })
+
+    it('should cap size at 100 when size exceeds 100', async () => {
+      vi.mocked(listUsersUseCase.execute).mockResolvedValue({
+        data: [],
+        meta: { total: 0, page: 1, size: 100, pages: 0 },
+      })
+
+      const call = { request: { page: 1, size: 200 } } as any
+      const callback = vi.fn()
+
+      await controller.listUsers(call, callback)
+
+      expect(listUsersUseCase.execute).toHaveBeenCalledWith({
+        page: 1,
+        size: 100,
+        search: undefined,
+      })
+    })
+
+    it('should convert page and size to numbers', async () => {
+      vi.mocked(listUsersUseCase.execute).mockResolvedValue({
+        data: [],
+        meta: { total: 0, page: 2, size: 5, pages: 0 },
+      })
+
+      const call = { request: { page: '2', size: '5' } } as any
+      const callback = vi.fn()
+
+      await controller.listUsers(call, callback)
+
+      expect(listUsersUseCase.execute).toHaveBeenCalledWith({
+        page: 2,
+        size: 5,
+        search: undefined,
+      })
+    })
+
+    it('should pass search as undefined when search is empty string', async () => {
+      vi.mocked(listUsersUseCase.execute).mockResolvedValue({
+        data: [],
+        meta: { total: 0, page: 1, size: 10, pages: 0 },
+      })
+
+      const call = { request: { page: 1, size: 10, search: '' } } as any
+      const callback = vi.fn()
+
+      await controller.listUsers(call, callback)
+
+      expect(listUsersUseCase.execute).toHaveBeenCalledWith({
+        page: 1,
+        size: 10,
+        search: undefined,
+      })
+    })
+
+    it('should use default page=1 when page is exactly 0', async () => {
+      vi.mocked(listUsersUseCase.execute).mockResolvedValue({
+        data: [],
+        meta: { total: 0, page: 1, size: 10, pages: 0 },
+      })
+
+      const call = { request: { page: 0, size: 10 } } as any
+      const callback = vi.fn()
+
+      await controller.listUsers(call, callback)
+
+      expect(listUsersUseCase.execute).toHaveBeenCalledWith({
+        page: 1,
+        size: 10,
+        search: undefined,
+      })
+    })
+
+    it('should use default size=10 when size is exactly 0', async () => {
+      vi.mocked(listUsersUseCase.execute).mockResolvedValue({
+        data: [],
+        meta: { total: 0, page: 1, size: 10, pages: 0 },
+      })
+
+      const call = { request: { page: 1, size: 0 } } as any
+      const callback = vi.fn()
+
+      await controller.listUsers(call, callback)
+
+      expect(listUsersUseCase.execute).toHaveBeenCalledWith({
+        page: 1,
+        size: 10,
+        search: undefined,
+      })
     })
 
     it('should return INTERNAL error with default message when non-Error is thrown in listUsers', async () => {
