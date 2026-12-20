@@ -1,10 +1,10 @@
-import 'reflect-metadata'
-
 import { validate } from 'class-validator'
 
 import { configuration, connectDatabase, cooldown, logger } from './config'
+
 import { createGrpcServer, startGrpcServer } from './infrastructure/grpc/server'
 import { server } from './infrastructure/http/server'
+import 'reflect-metadata'
 
 async function main() {
   const errors = await validate(configuration)
