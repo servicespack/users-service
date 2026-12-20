@@ -13,6 +13,14 @@ const {
   MAGIC_LINK_EXPIRATION,
   MAGIC_LINK_LOGIN_URL,
   RESET_PASSWORD_URL,
+  RATE_LIMIT_LOGIN_MAX,
+  RATE_LIMIT_LOGIN_WINDOW_MS,
+  RATE_LIMIT_CREATE_USER_MAX,
+  RATE_LIMIT_CREATE_USER_WINDOW_MS,
+  RATE_LIMIT_UPDATE_PASSWORD_MAX,
+  RATE_LIMIT_UPDATE_PASSWORD_WINDOW_MS,
+  RATE_LIMIT_VERIFICATION_MAX,
+  RATE_LIMIT_VERIFICATION_WINDOW_MS,
 } = process.env
 
 const environment = (NODE_ENV || 'development') as 'development' | 'production'
@@ -40,6 +48,24 @@ const configuration = plainToInstance(ConfigurationDto, {
   },
   notifications: {
     url: NOTIFICATIONS_API_URL || 'http://localhost:3001',
+  },
+  rateLimit: {
+    login: {
+      max: Number(RATE_LIMIT_LOGIN_MAX) || 5,
+      windowMs: Number(RATE_LIMIT_LOGIN_WINDOW_MS) || 900000,
+    },
+    createUser: {
+      max: Number(RATE_LIMIT_CREATE_USER_MAX) || 3,
+      windowMs: Number(RATE_LIMIT_CREATE_USER_WINDOW_MS) || 3600000,
+    },
+    updatePassword: {
+      max: Number(RATE_LIMIT_UPDATE_PASSWORD_MAX) || 5,
+      windowMs: Number(RATE_LIMIT_UPDATE_PASSWORD_WINDOW_MS) || 900000,
+    },
+    verification: {
+      max: Number(RATE_LIMIT_VERIFICATION_MAX) || 5,
+      windowMs: Number(RATE_LIMIT_VERIFICATION_WINDOW_MS) || 900000,
+    },
   },
 } as ConfigurationDto)
 

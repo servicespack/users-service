@@ -21,6 +21,7 @@ import { ResetPasswordDto } from '../../adapters/dtos/reset-password.dto'
 import { UpdateUserPasswordDto } from '../../adapters/dtos/update-user-password.dto'
 import { UpdateUserDto } from '../../adapters/dtos/update-user.dto'
 import auth from '../../adapters/middlewares/auth'
+import rateLimit from '../../adapters/middlewares/rate-limit'
 import { validator } from '../../adapters/middlewares/validator'
 import { CreateTokenUseCase } from '../../application/use-cases/auth/create-token.use-case'
 import { ForgotPasswordUseCase } from '../../application/use-cases/auth/forgot-password.use-case'
@@ -43,6 +44,8 @@ import { UserModel } from '../database/mongoose/models/user.model'
 import { MongooseRefreshTokenRepository } from '../database/mongoose/repositories/mongoose-refresh-token.repository'
 import { MongooseUserRepository } from '../database/mongoose/repositories/mongoose-user.repository'
 import { HttpNotificationSender } from '../notifications/http-notification-sender'
+import { createRateLimiter } from '../rate-limiting/in-memory-rate-limiter'
+import { registerRateLimiter } from '../rate-limiting/rate-limiters'
 import { Argon2PasswordHasher } from '../security/argon2-password-hasher'
 import { JwtTokenProvider } from '../security/jwt-token-provider'
 
@@ -57,6 +60,12 @@ const notificationSender = new HttpNotificationSender({
   baseUrl: configuration.notifications.url,
   suppressErrors: configuration.environment !== 'production',
 })
+
+// Rate Limiters
+const loginRateLimiter = registerRateLimiter(createRateLimiter(configuration.rateLimit.login))
+const createUserRateLimiter = registerRateLimiter(createRateLimiter(configuration.rateLimit.createUser))
+const updatePasswordRateLimiter = registerRateLimiter(createRateLimiter(configuration.rateLimit.updatePassword))
+const verificationRateLimiter = registerRateLimiter(createRateLimiter(configuration.rateLimit.verification))
 
 // Application Use Cases
 const createUserUseCase = new CreateUserUseCase(userRepository, passwordHasher, notificationSender)
@@ -134,22 +143,22 @@ export const healthcheckController = new HealthcheckController(healthcheckUseCas
 router.get('/', (req: Request, res: Response) => rootController.get(req, res))
 router.get('/healthcheck', (req: Request, res: Response) => healthcheckController.get(req, res))
 
-router.post('/tokens', [validator({ Dto: CreateTokenDto })], (req: Request, res: Response) => tokensController.create(req, res))
+router.post('/tokens', [rateLimit(loginRateLimiter), validator({ Dto: CreateTokenDto })], (req: Request, res: Response) => tokensController.create(req, res))
 router.post('/auth/refresh-token', [validator({ Dto: RefreshTokenDto })], (req: Request, res: Response) => tokensController.refresh(req, res))
 router.post('/auth/logout', [validator({ Dto: LogoutDto })], (req: Request, res: Response) => tokensController.logout(req, res))
 router.post('/auth/magic-link/request', [validator({ Dto: RequestMagicLinkDto })], (req: Request, res: Response) => tokensController.requestMagicLink(req, res))
-router.post('/auth/magic-link/login', [validator({ Dto: LoginWithMagicLinkDto })], (req: Request, res: Response) => tokensController.loginWithMagicLink(req, res))
+router.post('/auth/magic-link/login', [rateLimit(loginRateLimiter), validator({ Dto: LoginWithMagicLinkDto })], (req: Request, res: Response) => tokensController.loginWithMagicLink(req, res))
 
 router.post('/auth/forgot-password', [validator({ Dto: ForgotPasswordDto })], (req: Request, res: Response) => passwordsController.forgotPassword(req, res))
 router.post('/auth/reset-password', [validator({ Dto: ResetPasswordDto })], (req: Request, res: Response) => passwordsController.resetPassword(req, res))
 
-router.post('/users', [validator({ Dto: CreateUserDto })], (req: Request, res: Response) => usersController.create(req, res))
+router.post('/users', [rateLimit(createUserRateLimiter), validator({ Dto: CreateUserDto })], (req: Request, res: Response) => usersController.create(req, res))
 router.get('/users', [auth()], (req: Request, res: Response) => usersController.list(req, res))
 router.get('/users/:id', [auth()], (req: Request, res: Response) => usersController.show(req, res))
 router.patch('/users/:id', [auth({ onlyTheOwner: true }), validator({ Dto: UpdateUserDto })], (req: Request<any, any, any>, res: Response) => usersController.update(req, res))
-router.put('/users/:id/password', [auth({ onlyTheOwner: true }), validator({ Dto: UpdateUserPasswordDto })], (req: Request<any, any, any>, res: Response) => usersController.updatePassword(req, res))
+router.put('/users/:id/password', [rateLimit(updatePasswordRateLimiter), auth({ onlyTheOwner: true }), validator({ Dto: UpdateUserPasswordDto })], (req: Request<any, any, any>, res: Response) => usersController.updatePassword(req, res))
 router.delete('/users/:id', [auth({ onlyTheOwner: true })], (req: Request, res: Response) => usersController.delete(req, res))
 
-router.post('/verifications', [validator({ Dto: CreateVerificationDto })], (req: Request, res: Response) => verificationsController.create(req, res))
+router.post('/verifications', [rateLimit(verificationRateLimiter), validator({ Dto: CreateVerificationDto })], (req: Request, res: Response) => verificationsController.create(req, res))
 
 export default router
