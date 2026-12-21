@@ -396,7 +396,7 @@ describe(HttpNotificationSender.name, () => {
       .mockResolvedValueOnce({ ok: true, status: 200 })
     vi.stubGlobal('fetch', fetchMock)
 
-    const setTimeoutSpy = vi.spyOn(global, 'setTimeout')
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
     const sender = new HttpNotificationSender({ baseUrl, retries: 1, retryDelay: 0, suppressErrors: false })
 
     await sender.sendEmail({ to: 'a@b.com', subject: 'S', content: 'C' })
@@ -404,7 +404,7 @@ describe(HttpNotificationSender.name, () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     // When retryDelay is 0, setTimeout should be called with 0, not 100
     expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 0)
-    
+
     setTimeoutSpy.mockRestore()
   })
 

@@ -58,7 +58,7 @@ export const routeDefinitions: RouteDefinition[] = [
     method: 'post',
     path: '/api/tokens',
     summary: 'Authenticate user',
-    description: 'Authenticates a user with username (or email) and password, returning a signed JWT token.',
+    description: 'Authenticates a user with username (or email) and password, returning a signed JWT token. Rate limited.',
     requestBody: { dto: CreateTokenDto },
     responses: {
       201: {
@@ -71,6 +71,10 @@ export const routeDefinitions: RouteDefinition[] = [
       },
       401: {
         description: 'Unauthorized: invalid credentials.',
+        schema: { $ref: '#/components/schemas/ErrorResponse' },
+      },
+      429: {
+        description: 'Too many requests: rate limit exceeded. Check `X-RateLimit-*` headers.',
         schema: { $ref: '#/components/schemas/ErrorResponse' },
       },
     },
@@ -162,7 +166,7 @@ export const routeDefinitions: RouteDefinition[] = [
     method: 'post',
     path: '/api/auth/magic-link/login',
     summary: 'Login with magic link',
-    description: 'Authenticates a user using a valid magic login token, returning standard JWT access and refresh tokens.',
+    description: 'Authenticates a user using a valid magic login token, returning standard JWT access and refresh tokens. Rate limited.',
     requestBody: { dto: LoginWithMagicLinkDto },
     responses: {
       201: {
@@ -173,6 +177,10 @@ export const routeDefinitions: RouteDefinition[] = [
         description: 'Unauthorized: invalid or expired magic login token.',
         schema: { $ref: '#/components/schemas/ErrorResponse' },
       },
+      429: {
+        description: 'Too many requests: rate limit exceeded. Check `X-RateLimit-*` headers.',
+        schema: { $ref: '#/components/schemas/ErrorResponse' },
+      },
     },
   },
   // User routes
@@ -180,7 +188,7 @@ export const routeDefinitions: RouteDefinition[] = [
     method: 'post',
     path: '/api/users',
     summary: 'Create user',
-    description: 'Registers a new user account with hashed password and email verification key.',
+    description: 'Registers a new user account with hashed password and email verification key. Rate limited.',
     requestBody: { dto: CreateUserDto },
     responses: {
       201: {
@@ -193,6 +201,10 @@ export const routeDefinitions: RouteDefinition[] = [
       },
       409: {
         description: 'Conflict: user with this email or username already exists.',
+        schema: { $ref: '#/components/schemas/ErrorResponse' },
+      },
+      429: {
+        description: 'Too many requests: rate limit exceeded. Check `X-RateLimit-*` headers.',
         schema: { $ref: '#/components/schemas/ErrorResponse' },
       },
     },
@@ -355,7 +367,7 @@ export const routeDefinitions: RouteDefinition[] = [
     method: 'put',
     path: '/api/users/{id}/password',
     summary: 'Update user password',
-    description: 'Updates the password for a user after verifying their current password. Can only be performed by the account owner.',
+    description: 'Updates the password for a user after verifying their current password. Can only be performed by the account owner. Rate limited.',
     security: true,
     parameters: [
       {
@@ -384,6 +396,10 @@ export const routeDefinitions: RouteDefinition[] = [
         description: 'Not found: user does not exist.',
         schema: { $ref: '#/components/schemas/ErrorResponse' },
       },
+      429: {
+        description: 'Too many requests: rate limit exceeded. Check `X-RateLimit-*` headers.',
+        schema: { $ref: '#/components/schemas/ErrorResponse' },
+      },
     },
   },
   // Verification routes
@@ -391,7 +407,7 @@ export const routeDefinitions: RouteDefinition[] = [
     method: 'post',
     path: '/api/verifications',
     summary: 'Verify user email',
-    description: 'Validates and verifies a user email address using the verification key generated during creation.',
+    description: 'Validates and verifies a user email address using the verification key generated during creation. Rate limited.',
     requestBody: { dto: CreateVerificationDto },
     responses: {
       201: {
@@ -408,6 +424,10 @@ export const routeDefinitions: RouteDefinition[] = [
       },
       404: {
         description: 'Not found: user does not exist.',
+        schema: { $ref: '#/components/schemas/ErrorResponse' },
+      },
+      429: {
+        description: 'Too many requests: rate limit exceeded. Check `X-RateLimit-*` headers.',
         schema: { $ref: '#/components/schemas/ErrorResponse' },
       },
     },

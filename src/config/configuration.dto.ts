@@ -1,11 +1,13 @@
 import { Type } from 'class-transformer'
 import {
   IsIn,
+  IsInt,
   IsNotEmpty,
   IsNumberString,
   IsPort,
   IsString,
   Matches,
+  Min,
   ValidateNested,
 } from 'class-validator'
 
@@ -59,6 +61,30 @@ export class ConfigurationNotificationsDto {
   url!: string
 }
 
+export class ConfigurationRateLimitItemDto {
+  @IsInt()
+  @Min(1)
+  max!: number
+
+  @IsInt()
+  @Min(1000)
+  windowMs!: number
+}
+
+export class ConfigurationRateLimitDto {
+  @Type(() => ConfigurationRateLimitItemDto)
+  @ValidateNested() login!: ConfigurationRateLimitItemDto
+
+  @Type(() => ConfigurationRateLimitItemDto)
+  @ValidateNested() createUser!: ConfigurationRateLimitItemDto
+
+  @Type(() => ConfigurationRateLimitItemDto)
+  @ValidateNested() updatePassword!: ConfigurationRateLimitItemDto
+
+  @Type(() => ConfigurationRateLimitItemDto)
+  @ValidateNested() verification!: ConfigurationRateLimitItemDto
+}
+
 export class ConfigurationDto {
   @IsIn(['development', 'production'])
   environment!: 'development' | 'production'
@@ -74,4 +100,7 @@ export class ConfigurationDto {
 
   @Type(() => ConfigurationNotificationsDto)
   @ValidateNested() notifications!: ConfigurationNotificationsDto
+
+  @Type(() => ConfigurationRateLimitDto)
+  @ValidateNested() rateLimit!: ConfigurationRateLimitDto
 }

@@ -236,10 +236,10 @@ describe(buildSchema.name, () => {
     }
 
     const schema = buildSchema(MultiConstraintDto)
-    expect(schema.properties?.username).toEqual({ 
-      type: 'string', 
+    expect(schema.properties?.username).toEqual({
+      type: 'string',
       minLength: 3,
-      maxLength: 10
+      maxLength: 10,
     })
     expect(schema.required).toContain('username')
   })
